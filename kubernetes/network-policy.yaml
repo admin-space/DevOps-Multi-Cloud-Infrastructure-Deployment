@@ -1,0 +1,119 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cloudwise-default-deny
+  namespace: cloudwise
+  labels:
+    app.kubernetes.io/part-of: cloudwise
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cloudwise-backend-policy
+  namespace: cloudwise
+  labels:
+    app.kubernetes.io/name: cloudwise-backend
+    app.kubernetes.io/part-of: cloudwise
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: cloudwise-backend
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudwise-frontend
+      ports:
+        - protocol: TCP
+          port: 8000
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudwise-prometheus
+      ports:
+        - protocol: TCP
+          port: 8000
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudwise-postgres
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: TCP
+          port: 53
+        - protocol: UDP
+          port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cloudwise-frontend-policy
+  namespace: cloudwise
+  labels:
+    app.kubernetes.io/name: cloudwise-frontend
+    app.kubernetes.io/part-of: cloudwise
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: cloudwise-frontend
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from: []
+      ports:
+        - protocol: TCP
+          port: 80
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudwise-backend
+      ports:
+        - protocol: TCP
+          port: 8000
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: TCP
+          port: 53
+        - protocol: UDP
+          port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cloudwise-postgres-policy
+  namespace: cloudwise
+  labels:
+    app.kubernetes.io/name: cloudwise-postgres
+    app.kubernetes.io/part-of: cloudwise
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: cloudwise-postgres
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudwise-backend
+      ports:
+        - protocol: TCP
+          port: 5432
+  egress: []

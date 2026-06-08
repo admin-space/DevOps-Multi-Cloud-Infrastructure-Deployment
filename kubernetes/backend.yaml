@@ -1,0 +1,100 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cloudwise-backend-config
+  namespace: cloudwise
+data:
+  DATABASE_URL: "postgresql://cloudwise:cloudwise_secure_pass_2026@db:5432/cloudwise_finops"
+  AI_PROVIDER: "mock"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cloudwise-backend-secret
+  namespace: cloudwise
+type: Opaque
+stringData:
+  JWT_SECRET: "production-grade-jwt-secret-hash-value-2026"
+  OPENAI_API_KEY: "mock-key-not-set"
+  LLAMA_API_KEY: "mock-key-not-set"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: cloudwise
+spec:
+  ports:
+    - port: 8000
+      targetPort: 8000
+  selector:
+    app: backend
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: cloudwise
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+        app.kubernetes.io/name: cloudwise-backend
+        app.kubernetes.io/part-of: cloudwise
+    spec:
+      containers:
+        - name: backend
+          image: cloudwise-backend:latest # Overwritten by CI/CD tag
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: cloudwise-backend-config
+                  key: DATABASE_URL
+            - name: AI_PROVIDER
+              valueFrom:
+                configMapKeyRef:
+                  name: cloudwise-backend-config
+                  key: AI_PROVIDER
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: cloudwise-backend-secret
+                  key: JWT_SECRET
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: cloudwise-backend-secret
+                  key: OPENAI_API_KEY
+            - name: LLAMA_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: cloudwise-backend-secret
+                  key: LLAMA_API_KEY
+          readinessProbe:
+            httpGet:
+              path: /api/v1/costs/overview
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /metrics
+              port: 8000
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi

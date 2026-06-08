@@ -1,0 +1,74 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cloudwise-db-secret
+  namespace: cloudwise
+type: Opaque
+stringData:
+  POSTGRES_USER: cloudwise
+  POSTGRES_PASSWORD: cloudwise_secure_pass_2026
+  POSTGRES_DB: cloudwise_finops
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: cloudwise
+spec:
+  ports:
+    - port: 5432
+  selector:
+    app: db
+  clusterIP: None
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+  namespace: cloudwise
+spec:
+  serviceName: "db"
+  replicas: 1
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      labels:
+        app: db
+        app.kubernetes.io/name: cloudwise-postgres
+        app.kubernetes.io/part-of: cloudwise
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:15-alpine
+          ports:
+            - containerPort: 5432
+              name: dbport
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: cloudwise-db-secret
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: cloudwise-db-secret
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: cloudwise-db-secret
+                  key: POSTGRES_DB
+          volumeMounts:
+            - name: postgres-persistent-storage
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres-persistent-storage
+      spec:
+        accessModes: [ "ReadWriteOnce" ]
+        resources:
+          requests:
+            storage: 5Gi

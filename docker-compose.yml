@@ -1,0 +1,92 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: cloudwise-db
+    restart: always
+    environment:
+      POSTGRES_USER: cloudwise
+      POSTGRES_PASSWORD: cloudwise_secure_pass_2026
+      POSTGRES_DB: cloudwise_finops
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - cloudwise-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: cloudwise-backend
+    restart: always
+    environment:
+      - DATABASE_URL=postgresql://cloudwise:cloudwise_secure_pass_2026@db:5432/cloudwise_finops
+      - JWT_SECRET=production-grade-jwt-secret-hash-value-2026
+      - AI_PROVIDER=mock  # Can override with environment variables for OpenAI/Llama
+      - OPENAI_API_KEY=
+      - LLAMA_API_KEY=
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    networks:
+      - cloudwise-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: cloudwise-frontend
+    restart: always
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - cloudwise-network
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: cloudwise-prometheus
+    restart: always
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus
+      - promdata:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    ports:
+      - "9090:9090"
+    depends_on:
+      - backend
+    networks:
+      - cloudwise-network
+
+  grafana:
+    image: grafana/grafana-oss:latest
+    container_name: cloudwise-grafana
+    restart: always
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
+      - grafanadata:/var/lib/grafana
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - cloudwise-network
+
+volumes:
+  pgdata:
+  promdata:
+  grafanadata:
+
+networks:
+  cloudwise-network:
+    driver: bridge

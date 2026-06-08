@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+backend/__pycache__/
+backend/**/__pycache__/
+.pytest_cache/
+
+# Build output
+frontend/dist/
+backend/*.egg-info/
+
+# Environment files
+.env
+.env.local
+.env.production
+
+# Database artifacts
+*.db
+*.sqlite3
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Terraform
+terraform/**/.terraform/
+terraform/**/*.tfstate
+terraform/**/*.tfstate.*
+terraform/**/terraform.tfvars
+terraform/**/*.auto.tfvars
+terraform/**/crash.log
+terraform/**/*.tfplan
+
+# Docker
+docker-compose.override.yml
